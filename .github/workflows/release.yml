@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Get version from tag
+      id: get_version
+      run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+    
+    - name: Create .skill package
+      run: |
+        # Create a zip file with .skill extension
+        zip -r notebooklm-citations-${{ steps.get_version.outputs.VERSION }}.skill \
+          SKILL.md \
+          scripts/ \
+          references/ \
+          -x "*.pyc" -x "__pycache__/*" -x ".DS_Store"
+    
+    - name: Create Release
+      id: create_release
+      uses: actions/create-release@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ github.ref }}
+        release_name: Release ${{ github.ref }}
+        draft: false
+        prerelease: false
+        body: |
+          ## NotebookLM Citations Skill v${{ steps.get_version.outputs.VERSION }}
+          
+          ### Installation
+          1. Download `notebooklm-citations-${{ steps.get_version.outputs.VERSION }}.skill` below
+          2. In Claude.ai: Settings → Skills → Upload Skill
+          3. Select the downloaded file
+          
+          ### What's New
+          See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for full details.
+          
+          ### Files
+          - `.skill` file - Ready to upload to Claude.ai
+          - Source code (zip/tar.gz) - For developers
+    
+    - name: Upload .skill file
+      uses: actions/upload-release-asset@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./notebooklm-citations-${{ steps.get_version.outputs.VERSION }}.skill
+        asset_name: notebooklm-citations-${{ steps.get_version.outputs.VERSION }}.skill
+        asset_content_type: application/zip

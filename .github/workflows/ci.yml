@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.7', '3.8', '3.9', '3.10', '3.11']
+
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        # No external dependencies required for core functionality
+        # Install test dependencies if needed
+        # pip install pytest pytest-cov
+    
+    - name: Run unit tests
+      run: |
+        python tests/test_citation_formatter.py
+    
+    - name: Run example scripts
+      run: |
+        python examples/basic_usage.py
+        python examples/rag_integration.py
+        python examples/advanced_patterns.py
+    
+    - name: Test citation formatter script
+      run: |
+        python scripts/citation_formatter.py
+
+  lint:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install linting tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 black
+    
+    - name: Lint with flake8
+      run: |
+        # Stop the build if there are Python syntax errors or undefined names
+        flake8 scripts/ examples/ tests/ --count --select=E9,F63,F7,F82 --show-source --statistics
+        # Exit-zero treats all errors as warnings
+        flake8 scripts/ examples/ tests/ --count --exit-zero --max-complexity=10 --max-line-length=100 --statistics
+    
+    - name: Check formatting with black
+      run: |
+        black --check scripts/ examples/ tests/
+
+  validate-skill:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Validate SKILL.md structure
+      run: |
+        # Check that SKILL.md exists
+        test -f SKILL.md
+        
+        # Check for required frontmatter
+        grep -q "^name:" SKILL.md
+        grep -q "^description:" SKILL.md
+        
+        echo "✅ SKILL.md validation passed"
+    
+    - name: Check documentation
+      run: |
+        # Check that key files exist
+        test -f README.md
+        test -f LICENSE
+        test -f CONTRIBUTING.md
+        test -f CHANGELOG.md
+        
+        echo "✅ Documentation files present"
